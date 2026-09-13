@@ -1,0 +1,3 @@
+# Chart dirs (one name or glob per line) that CI must NOT build.
+# wip-*
+wip-*

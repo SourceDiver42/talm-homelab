@@ -1,0 +1,24 @@
+# Renders changed helm charts under charts/ into flat YAML
+# (dist/<name>.yaml), consumable by Talos KubeInlineManifestConfig /
+# KubeExternalManifestConfig or kubectl apply -f. Only changed,
+# non-excluded dirs build. Set BUILD_SCRIPT to your own packaging
+# script (tgz to repo root + push to museum) to render from its tgz:
+# see scripts/gitlab-build-yaml.sh.
+build-manifests:
+  image: alpine/helm:latest
+  stage: build
+  variables:
+    GIT_DEPTH: "0"        # full history so the diff base always resolves
+  script:
+    - apk add --no-cache bash git
+    # BUILD_SCRIPT: your packaging script (renders from its root .tgz);
+    # unset = plain helm template of the chart dir
+    - bash scripts/gitlab-build-yaml.sh
+  # variables:
+  #   BUILD_SCRIPT: ./build-chart.sh   # your museum-push packager
+  artifacts:
+    paths: [dist/]
+    expire_in: 30 days
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

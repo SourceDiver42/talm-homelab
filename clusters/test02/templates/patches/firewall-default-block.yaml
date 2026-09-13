@@ -1,0 +1,7 @@
+{{- /* OPT-IN ONLY. Drops traffic no NetworkRuleConfig matches. Cover every
+       needed port first (firewall.nodeToNode, allowedSubnets) or this breaks
+       the cluster or locks you out. Dry-run one node first. */ -}}
+---
+apiVersion: v1alpha1
+kind: NetworkDefaultActionConfig
+ingress: block

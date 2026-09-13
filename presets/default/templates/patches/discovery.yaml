@@ -1,0 +1,11 @@
+{{- /* Self-hosted discovery service (discovery.endpoints). No-op when empty,
+       Talos then uses discovery.talos.dev. */ -}}
+{{- with .Values.discovery.endpoints }}
+---
+apiVersion: v1alpha1
+kind: DiscoveryServiceConfig
+endpoints:
+  {{- range . }}
+  - {{ . | quote }}
+  {{- end }}
+{{- end }}

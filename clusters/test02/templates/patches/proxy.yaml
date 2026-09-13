@@ -1,0 +1,58 @@
+{{- /* Node-wide proxy env (EnvironmentConfig: PID 1 and every service,
+       containerd image pulls included; NOT workload pods). no_proxy is
+       AUTO-GENERATED from cluster values (pod/service/node subnets,
+       endpoint, VIPs, node addresses, registry/factory/discovery
+       hosts) plus proxy.noProxy extras. No-op when proxy.httpProxy and
+       proxy.httpsProxy are both empty. */ -}}
+{{- if or .Values.proxy.httpProxy .Values.proxy.httpsProxy }}
+  {{- $np := list "localhost" "127.0.0.1" -}}
+  {{- range .Values.podSubnets -}}
+    {{- $np = append $np (. | toString) -}}
+  {{- end -}}
+  {{- range .Values.serviceSubnets -}}
+    {{- $np = append $np (. | toString) -}}
+  {{- end -}}
+  {{- range .Values.advertisedSubnets -}}
+    {{- $np = append $np (. | toString) -}}
+  {{- end -}}
+  {{- range .Values.nodes -}}
+    {{- $np = append $np (.address | toString | splitList "/" | first) -}}
+  {{- end -}}
+  {{- with .Values.floatingIP -}}
+    {{- $np = append $np (. | toString) -}}
+  {{- end -}}
+  {{- range .Values.vips -}}
+    {{- $np = append $np (.ip | toString) -}}
+  {{- end -}}
+  {{- range .Values.externalVIPs -}}
+    {{- $np = append $np (. | toString) -}}
+  {{- end -}}
+  {{- with .Values.endpoint -}}
+    {{- $h := regexReplaceAll "^https?://" (. | toString) "" -}}
+    {{- $np = append $np (regexReplaceAll ":[0-9]+/?$" $h "") -}}
+  {{- end -}}
+  {{- with .Values.registry.harbor -}}
+    {{- $np = append $np (. | toString) -}}
+  {{- end -}}
+  {{- with .Values.imageFactory.registry -}}
+    {{- $np = append $np (. | toString) -}}
+  {{- end -}}
+  {{- range .Values.discovery.endpoints -}}
+    {{- $h := regexReplaceAll "^https?://" (. | toString) "" -}}
+    {{- $np = append $np (regexReplaceAll ":[0-9]+/?$" $h "") -}}
+  {{- end -}}
+  {{- range .Values.proxy.noProxy -}}
+    {{- $np = append $np (. | toString) -}}
+  {{- end -}}
+---
+apiVersion: v1alpha1
+kind: EnvironmentConfig
+variables:
+  {{- with .Values.proxy.httpProxy }}
+  http_proxy: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.proxy.httpsProxy }}
+  https_proxy: {{ . | quote }}
+  {{- end }}
+  no_proxy: {{ $np | uniq | join "," | quote }}
+{{- end }}

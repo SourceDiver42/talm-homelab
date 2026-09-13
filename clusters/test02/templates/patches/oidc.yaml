@@ -1,0 +1,27 @@
+{{- /* kube-apiserver structured authn (KubeAuthenticationConfig). Issuer CA
+       inlined from customCA (cert, certFiles, certDir). No-op without issuerUrl. */ -}}
+{{- if and .Values.oidc .Values.oidc.issuerUrl (ne .Values.oidc.issuerUrl "") }}
+  {{- $ca := include "default.certBundle" (dict "root" $ "spec" .Values.customCA) }}
+---
+apiVersion: v1alpha1
+kind: KubeAuthenticationConfig
+configuration:
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: AuthenticationConfiguration
+  jwt:
+    - issuer:
+        url: {{ .Values.oidc.issuerUrl | quote }}
+        audiences:
+          - {{ .Values.oidc.clientId | quote }}
+        {{- with $ca }}
+        certificateAuthority: |
+          {{- . | nindent 10 }}
+        {{- end }}
+      claimMappings:
+        username:
+          claim: {{ .Values.oidc.usernameClaim | quote }}
+          prefix: ""
+        groups:
+          claim: {{ .Values.oidc.groupsClaim | quote }}
+          prefix: ""
+{{- end }}

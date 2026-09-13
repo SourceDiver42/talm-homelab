@@ -1,0 +1,27 @@
+{{- /* kube-apiserver :6443 open to fleet plus cluster allowedSubnets plus every
+       node /32. No-op when all are empty. */ -}}
+{{- $fleet := ((.Values.fleet | default dict).firewall | default dict).kubeApi | default dict }}
+{{- $subnets := list -}}
+{{- range $fleet.allowedSubnets -}}
+  {{- $subnets = append $subnets (. | toString) -}}
+{{- end -}}
+{{- range .Values.firewall.kubeApi.allowedSubnets -}}
+  {{- $subnets = append $subnets (. | toString) -}}
+{{- end -}}
+{{- range (include "default.nodeSubnets" . | splitList "\n" | compact) -}}
+  {{- $subnets = append $subnets . -}}
+{{- end }}
+{{- with ($subnets | uniq) }}
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: kube-api
+portSelector:
+  ports:
+    - 6443
+  protocol: tcp
+ingress:
+  {{- range . }}
+  - subnet: {{ . | quote }}
+  {{- end }}
+{{- end }}

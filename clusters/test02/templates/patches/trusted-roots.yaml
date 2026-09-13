@@ -1,0 +1,11 @@
+{{- /* Extra CA roots for the HOST trust store (Talos and containerd, not static
+       pods) from trustedRoots (cert, certFiles, certDir). No-op when empty. */ -}}
+{{- $bundle := include "default.certBundle" (dict "root" $ "spec" .Values.trustedRoots) }}
+{{- with $bundle }}
+---
+apiVersion: v1alpha1
+kind: TrustedRootsConfig
+name: default-extra-roots
+certificates: |
+  {{- . | nindent 2 }}
+{{- end }}

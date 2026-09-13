@@ -1,0 +1,18 @@
+{{- /* Only when registry.mirrorUpstreams: mirror the 5 standard registries via
+       Harbor (affects ALL pulls, workloads too). overridePath keeps Talos from
+       appending /v2. registryMirrors entries win per host. */ -}}
+{{- $harbor := .Values.registry.harbor }}
+{{- if and $harbor .Values.registry.mirrorUpstreams }}
+  {{- range $host := list "docker.io" "registry.k8s.io" "ghcr.io" "quay.io" "gcr.io" }}
+    {{- if not (hasKey $.Values.registryMirrors $host) }}
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: {{ $host | toYaml }}
+endpoints:
+  - url: {{ printf "https://%s/v2/%s/" $harbor $.Values.registry.project }}
+    overridePath: true
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- include "talm.config.registries.multidoc" . }}

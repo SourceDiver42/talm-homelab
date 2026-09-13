@@ -1,0 +1,12 @@
+{{- /* Static DNS resolvers from nameservers. No discovery fallback. */ -}}
+---
+apiVersion: v1alpha1
+kind: ResolverConfig
+nameservers:
+  {{- if .Values.nameservers }}
+  {{- range .Values.nameservers }}
+  - {{ . | quote }}
+  {{- end }}
+  {{- else }}
+  []
+  {{- end }}

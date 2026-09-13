@@ -1,0 +1,29 @@
+{{- /* Free-form snippets from extraConfig (common, role, nodes[].extraConfig),
+       each emitted as its own document. */ -}}
+{{- $n := dict -}}
+{{- with include "default.thisNode" . -}}
+  {{- $n = . | fromJson -}}
+{{- end -}}
+{{- $docs := list -}}
+{{- range .Values.extraConfig.common -}}
+  {{- $docs = append $docs . -}}
+{{- end -}}
+{{- if $n -}}
+  {{- /* role list needs the inventory entry, it's where the role lives */ -}}
+  {{- if $n.controlPlane -}}
+    {{- range .Values.extraConfig.controlPlane -}}
+      {{- $docs = append $docs . -}}
+    {{- end -}}
+  {{- else -}}
+    {{- range .Values.extraConfig.worker -}}
+      {{- $docs = append $docs . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range $n.extraConfig -}}
+    {{- $docs = append $docs . -}}
+  {{- end -}}
+{{- end }}
+{{- range $docs }}
+---
+{{ if kindIs "string" . }}{{ . | trim }}{{ else }}{{ toYaml . | trim }}{{ end }}
+{{- end }}

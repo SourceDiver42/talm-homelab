@@ -1,0 +1,33 @@
+{{- /* Guard: needs talosVersion v1.14 or newer (Chart.yaml is the single pin,
+       schema and installer tag). */ -}}
+{{- $_ := set . "MachineType" "worker" -}}
+{{- if not (and .TalosVersion (not (semverCompare "<1.14.0-0" .TalosVersion))) -}}
+  {{- fail (printf "talm: default (1.14 typed documents) needs talosVersion >= v1.14, but Chart.yaml templateOptions.talosVersion is %q." (.TalosVersion | toString)) -}}
+{{- end }}
+machine:
+  type: worker
+  install:
+    {{- /* installer: image factory > plain image override > Talos default */}}
+    {{- if .Values.imageFactory.schematicId }}
+      {{- if not .Values.imageFactory.registry }}
+        {{- fail "values.yaml: imageFactory.schematicId is set but imageFactory.registry is empty." }}
+      {{- end }}
+    image: {{ printf "%s/metal-installer/%s:%s" .Values.imageFactory.registry .Values.imageFactory.schematicId .TalosVersion | quote }}
+    {{- else if .Values.image }}
+    image: {{ .Values.image }}
+    {{- end }}
+    {{- /* discovered from the live node at template time */}}
+    {{- (include "talm.discovered.disks_info" .) | nindent 4 }}
+    disk: {{ include "talm.discovered.system_disk_name" . | quote }}
+---
+apiVersion: v1alpha1
+kind: KubeClusterConfig
+clusterName: {{ include "talm.validate.dns1123subdomain" (dict "value" (.Values.clusterName | default .Chart.Name) "field" "clusterName") | quote }}
+endpoint: {{ required "values.yaml: `endpoint` must be set to the cluster control-plane URL (e.g. https://<vip>:6443)." .Values.endpoint | quote }}
+---
+apiVersion: v1alpha1
+kind: KubeNetworkConfig
+podSubnets:
+  {{- toYaml .Values.podSubnets | nindent 4 }}
+serviceSubnets:
+  {{- toYaml .Values.serviceSubnets | nindent 4 }}

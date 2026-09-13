@@ -1,0 +1,22 @@
+{{- /* Layer-2 VIP(s): floatingIP on vipLink, plus vips[]. No-op when empty. */ -}}
+{{- $fipStr := .Values.floatingIP | toString }}
+{{- if and (ne $fipStr "") (ne $fipStr "<nil>") }}
+  {{- if not .Values.vipLink }}
+    {{- fail "values.yaml: floatingIP is set but vipLink is empty, name the interface explicitly (e.g. eth0)." }}
+  {{- end }}
+---
+apiVersion: v1alpha1
+kind: Layer2VIPConfig
+name: {{ $fipStr | quote }}
+link: {{ .Values.vipLink }}
+{{- end }}
+{{- range .Values.vips }}
+  {{- if not (and .ip .link) }}
+    {{- fail (printf "talm: vips entry %v needs both ip and link." .) }}
+  {{- end }}
+---
+apiVersion: v1alpha1
+kind: Layer2VIPConfig
+name: {{ .ip | toString | quote }}
+link: {{ .link }}
+{{- end }}

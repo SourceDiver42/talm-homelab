@@ -1,0 +1,13 @@
+# Defense-in-depth on top of the per-cluster .gitignore talm writes into
+# each clusters/<name>/ at `talm init` time. That per-project file is the
+# one that actually matters (git ignore rules are evaluated relative to
+# the .gitignore's own directory), but this repo-root copy catches the
+# same patterns if anything is ever added or run from the repo root.
+talm.key
+secrets.yaml
+talosconfig
+kubeconfig
+values-secret.yaml
+.venv/
+dist/
+*.tgz

@@ -1,0 +1,27 @@
+apiVersion: v2
+name: test02
+type: application
+version: 0.34.0
+globalOptions:
+  talosconfig: "talosconfig"
+templateOptions:
+  offline: false
+  valueFiles:
+    - values-fleet.yaml  # fleet-wide defaults, preset-owned (sync-preset.sh overwrites)
+  values: []
+  stringValues: []
+  fileValues: []
+  jsonValues: []
+  literalValues: []
+  talosVersion: "v1.14.0"
+  withSecrets: "secrets.yaml"
+  kubernetesVersion: "v1.34.3"
+  full: false
+applyOptions:
+  preserve: false
+  timeout: "1m"
+  certFingerprints: []
+upgradeOptions:
+  preserve: false
+  stage: false
+  force: false

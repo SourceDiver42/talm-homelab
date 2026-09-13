@@ -1,0 +1,23 @@
+# FLEET-WIDE defaults, PRESET-OWNED, auto-overwritten by
+# scripts/sync-preset.sh (like templates/, unlike values.yaml). Loaded
+# via Chart.yaml templateOptions.valueFiles into every cluster.
+#
+# Everything under fleet: is ADDITIVE: the firewall patches UNION these
+# lists with the cluster's own values.yaml::firewall lists. Put here
+# what every cluster should get automatically (admin subnets, standard
+# intra-cluster ports); per-cluster extras stay in values.yaml.
+fleet:
+  firewall:
+    talosApi:
+      allowedSubnets: []      # e.g. ["10.0.99.0/24"], fleet admin subnet(s), apid :50000
+    kubeApi:
+      allowedSubnets: []      # fleet subnets for :6443 (where kubectl runs)
+    nodeToNode:
+      # The standard intra-cluster ports every cluster needs: etcd
+      # 2379-2380, cilium-health 4240, kubelet 10250, apid/trustd
+      # 50000-50001; VXLAN 8472, WireGuard 51820-51821.
+      tcpPorts: [2379, 2380, 4240, 10250, 50000, 50001]
+      udpPorts: [8472, 51820, 51821]
+      extraSubnets: []
+    ingress:
+      allowedSubnets: []

@@ -1,0 +1,70 @@
+# One assertion per line, tab-separated:
+#   <render>	<check>	<pattern>	<name>
+# render: cp | w | bad (unknown --set node) | nonode (offline, no node named)
+# check:  has (grep -q) | not (must NOT match) | one (exactly one match)
+cp	has	hostname: "t-m1"	cp hostname
+cp	has	gateway: "10.0.30.1"	cp derived gateway (.1 of network)
+w	has	gateway: "10.0.30.254"	w explicit gateway
+w	has	name: ens3	w interface override
+cp	has	subnet: "10.0.99.0/24"	cp firewall admin subnet
+cp	has	subnet: "10.0.30.11/32"	cp firewall node m1 /32
+cp	has	subnet: "10.0.30.21/32"	cp firewall node w1 /32
+w	not	name: kube-api	w has no kube-api rule
+w	has	name: ingress	w ingress rule
+cp	has	kind: KubeClusterConfig	cp 1.14 KubeClusterConfig
+cp	has	kind: KubeAuthenticationConfig	cp structured authn
+cp	has	FAKE OIDC CA	cp oidc CA from certFiles
+cp	has	harbor.mylan/mirror/kube-apiserver	cp apiserver image
+w	not	kube-apiserver	w has no apiserver image
+cp	has	harbor.mylan/mirror/kube-proxy	cp kube-proxy pinned
+cp	has	harbor.mylan/mirror/coredns:v1.12.1	cp coredns pinned (corednsVersion)
+w	not	kube-proxy	w has no kube-proxy doc (cluster-scoped)
+w	has	harbor.mylan/mirror/kubelet	w kubelet image
+w	has	rotate-server-certificates: "true"	kubelet serving-cert rotation default
+cp	has	rotate-server-certificates: "true"	cp kubelet rotation default
+cp	has	kind: SysctlConfig	sysctl typed doc
+cp	not	^  sysctls:	no legacy machine.sysctls
+w	has	somaxconn	w role extraConfig
+cp	not	somaxconn	cp lacks worker extraConfig
+w	has	rack: "a1"	w per-node label (KubeNodeConfig)
+w	has	tier: "worker"	w role label (nodeMeta.worker)
+w	has	mylan/zone: "dc1"	w role annotation
+w	has	dedicated: "storage:NoSchedule"	w per-node taint
+cp	not	tier: "worker"	cp lacks worker role label
+cp	has	kind: KubeNodeConfig	cp KubeNodeConfig present
+cp	has	"!10.0.30.200/32"	external VIP excluded (etcd + nodeIP)
+w	has	"!10.0.30.200/32"	external VIP excluded on worker nodeIP
+w	has	kind: KubeNodeConfig	w KubeNodeConfig present
+cp	has	- t-m1	SAN: auto cp hostname
+cp	not	- t-w1	SAN: not worker hostname
+cp	has	- kube.test.lan	SAN: extra entry
+cp	one	kind: KubeAPIServerConfig	apiserver doc is a singleton
+w	has	kind: TrustedRootsConfig	trusted roots doc
+w	has	ROOT A	trusted roots: certDir *.pem
+w	has	ROOT B	trusted roots: certDir *.crt
+w	has	- 2379	fleet nodeToNode port (etcd, from values-fleet.yaml)
+w	has	- 10250	fleet nodeToNode port (kubelet)
+w	has	- 7000	cluster extra nodeToNode port (union)
+w	has	- 8472	fleet udp port (vxlan)
+w	has	kind: SecurityProfileConfig	security profile doc
+w	has	workloadIsolation: true	workload isolation on
+w	has	kind: DiscoveryServiceConfig	discovery doc
+w	has	kind: KubeTalosAPIAccessConfig	talos api access doc
+w	has	os:etcd:backup	talos api access role
+cp	has	kind: KubeTalosAPIAccessConfig	cp talos api access doc
+w	has	kind: EnvironmentConfig	proxy env doc
+w	has	http_proxy: "http://proxy.test.lan:3128"	proxy http var
+w	has	10.244.0.0/16	no_proxy has pod subnet (auto)
+w	has	10.0.30.0/24	no_proxy has node subnet (auto)
+w	has	10.0.30.21	no_proxy has node ip (auto)
+w	has	10.0.30.200	no_proxy has external vip (auto)
+w	has	harbor.mylan	no_proxy has registry host (auto)
+w	has	factory.test.lan	no_proxy has factory host (auto)
+w	has	.test.lan	no_proxy has extra entry
+w	not	,,	no_proxy no empty entries
+w	has	discovery.test.lan	no_proxy has discovery host (auto)
+w	has	discovery.test.lan	discovery endpoint
+cp	has	factory.test.lan/metal-installer/aaaabbbb	metal-installer path
+cp	has	url: https://harbor.mylan/v2/mirror/	registry mirror url
+bad	has	does not match	unknown node fails loudly
+nonode	has	cannot identify	offline render w/o node= fails loudly

@@ -1,0 +1,6 @@
+# Sensitive files
+secrets.yaml
+talosconfig
+talm.key
+values-secret.yaml
+kubeconfig

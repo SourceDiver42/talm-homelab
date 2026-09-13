@@ -1,0 +1,78 @@
+# Test fixture values, layered over the preset defaults via talm's
+# --values (later file wins) -- no text merging. Deliberately exercises:
+# derived vs explicit gateway, interface override, per-node and per-role
+# extraConfig, certs from file AND dir, auto+extra SANs, factory
+# schematic pinning, self-hosted discovery.
+endpoint: "https://10.0.30.1:6443"
+floatingIP: "10.0.30.1"
+vipLink: eth0
+externalVIPs: ["10.0.30.200"]
+proxy:
+  httpProxy: "http://proxy.test.lan:3128"
+  httpsProxy: "http://proxy.test.lan:3128"
+  noProxy: [".test.lan"]
+advertisedSubnets: ["10.0.30.0/24"]
+nameservers: ["10.0.30.1"]
+nodes:
+  - hostname: t-m1
+    address: 10.0.30.11/24
+    controlPlane: true
+  - hostname: t-w1
+    address: 10.0.30.21/24
+    controlPlane: false
+    interface: ens3
+    gateway: 10.0.30.254
+    labels: {rack: a1}
+    taints: {dedicated: "storage:NoSchedule"}
+extraConfig:
+  worker:
+    - apiVersion: v1alpha1
+      kind: SysctlConfig
+      params:
+        net.core.somaxconn: "65535"
+firewall:
+  includeNodes: true
+  talosApi: {allowedSubnets: ["10.0.99.0/24"]}
+  kubeApi: {allowedSubnets: ["10.0.99.0/24"]}
+  nodeToNode:
+    tcpPorts: [7000]      # cluster-specific extra (e.g. storage) -- fleet set comes from values-fleet.yaml
+    udpPorts: []
+    extraSubnets: []
+  ingress: {ports: [80, 443], allowedSubnets: ["0.0.0.0/0"]}
+oidc:
+  issuerUrl: "https://sso.test/oidc"
+  clientId: kubernetes
+  usernameClaim: preferred_username
+  groupsClaim: groups
+customCA:
+  certFiles: ["certs/oidc-ca.pem"]
+trustedRoots:
+  certDir: "certs/roots"
+certSANs:
+  autoNodeHostnames: true
+  extra: ["kube.test.lan"]
+imageFactory:
+  registry: "factory.test.lan"
+  schematicId: "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999"
+  caFile: ""
+  schematic:
+    systemExtensions: []
+    extraKernelArgs: []
+security:
+  workloadIsolation: true
+discovery:
+  endpoints: ["https://discovery.test.lan:443"]
+registry:
+  harbor: "harbor.mylan"
+  project: "mirror"
+  mirrorUpstreams: true    # exercise the mirror loop; false = pins only
+corednsVersion: "v1.12.1"
+nodeMeta:
+  controlPlane:
+    labels: {}
+    annotations: {}
+    taints: {}
+  worker:
+    labels: {tier: worker}
+    annotations: {mylan/zone: "dc1"}
+    taints: {}

@@ -1,0 +1,14 @@
+{{- /* Rook/Ceph node prereqs. Move to worker in patches: if OSDs never run on control-plane. */ -}}
+---
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: rbd            # kRBD mapping for the CSI driver
+---
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: nbd            # rbd-nbd fallback
+---
+apiVersion: v1alpha1
+kind: SysctlConfig
+params:
+  fs.aio-max-nr: "1048576"   # OSDs exhaust the 65536 default under load

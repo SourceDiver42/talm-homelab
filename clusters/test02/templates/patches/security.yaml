@@ -1,0 +1,6 @@
+{{- /* Explicit sandboxd posture (security.workloadIsolation). Templated configs
+       must state it; in-tree iSCSI volumes do not work under isolation. */ -}}
+---
+apiVersion: v1alpha1
+kind: SecurityProfileConfig
+workloadIsolation: {{ .Values.security.workloadIsolation }}

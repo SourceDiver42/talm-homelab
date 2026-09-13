@@ -1,0 +1,43 @@
+{{- /* Control-plane system images from the Harbor mirror: cm, scheduler,
+       kube-proxy, coredns (corednsVersion), etcd (etcdVersion).
+       kubelet lives in kubelet.yaml, kube-apiserver in apiserver.yaml
+       (singleton kinds, merged from fragments). Pause is not pinnable
+       per config. No-op when registry.harbor is blank. */ -}}
+{{- $m := "" -}}
+{{- with .Values.registry.harbor -}}
+  {{- $m = printf "%s/%s" . $.Values.registry.project -}}
+{{- end -}}
+{{- with $m }}
+  {{- /* control-plane images only make sense there, role from nodes[] */ -}}
+  {{- $n := dict -}}
+  {{- with include "default.thisNode" $ -}}
+    {{- $n = . | fromJson -}}
+  {{- end -}}
+  {{- if $n.controlPlane }}
+---
+apiVersion: v1alpha1
+kind: KubeControllerManagerConfig
+image: {{ printf "%s/kube-controller-manager:%s" $m $.Values.kubernetesVersion | quote }}
+---
+apiVersion: v1alpha1
+kind: KubeSchedulerConfig
+image: {{ printf "%s/kube-scheduler:%s" $m $.Values.kubernetesVersion | quote }}
+---
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+image: {{ printf "%s/kube-proxy:%s" $m $.Values.kubernetesVersion | quote }}
+    {{- with $.Values.corednsVersion }}
+---
+apiVersion: v1alpha1
+kind: KubeCoreDNSConfig
+image: {{ printf "%s/coredns:%s" $m . | quote }}
+    {{- end }}
+    {{- with $.Values.etcdVersion }}
+      {{- /* cluster.etcd is not deprecated in 1.14, legacy field is correct */}}
+---
+cluster:
+  etcd:
+    image: {{ printf "%s/etcd:%s" $m . | quote }}
+    {{- end }}
+  {{- end }}
+{{- end }}

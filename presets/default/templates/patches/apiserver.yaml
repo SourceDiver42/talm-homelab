@@ -1,0 +1,11 @@
+{{- /* The single KubeAPIServerConfig doc, deep-merged from fragments in
+       _singletons.tpl (image, certExtraSANs). No-op when all are empty. */ -}}
+{{- $doc := fromYaml (include "default.merged" (dict "ctx" $ "fragments" (list
+      "default.apiserver.image"
+      "default.apiserver.sans"))) }}
+{{- if $doc }}
+---
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+{{ toYaml $doc }}
+{{- end }}

@@ -1,0 +1,13 @@
+# Instance-wide etcd-backup S3 backend for Omni (one per Omni, not per
+# cluster; local-dir backend is chosen at Omni startup instead).
+# Fill in and: omnictl apply -f etcd-backup-s3.yaml
+metadata:
+  namespace: default
+  type: EtcdBackupS3Configs.omni.sidero.dev
+  id: etcd-backup-s3-conf
+spec:
+  bucket: talos-etcd-backups
+  region: us-east-1
+  endpoint: https://s3.mylan
+  accesskeyid: CHANGE-ME
+  secretaccesskey: CHANGE-ME

@@ -1,0 +1,79 @@
+{{- /* HostnameConfig, LinkConfig and the single KubeNodeConfig (nodeIP
+       plus labels/annotations/taints from nodeMeta.<role> and this
+       node's entry) from nodes[]. No-op when no entry matches. */ -}}
+{{- $n := dict -}}
+{{- with include "default.thisNode" . -}}
+  {{- $n = . | fromJson -}}
+{{- end -}}
+{{- with $n }}
+  {{- $ip := .address | toString -}}
+  {{- if not (contains "/" $ip) -}}
+    {{- fail (printf "values.yaml: nodes[%s].address must be CIDR notation (e.g. 10.0.10.11/24), got %q" .hostname $ip) -}}
+  {{- end -}}
+  {{- $gw := .gateway | default "" | toString -}}
+  {{- if not $gw -}}
+    {{- /* No explicit gateway: use the network's first host (10.0.10.11/24 -> 10.0.10.1). IPv4 only. */ -}}
+    {{- $host := $ip | splitList "/" | first -}}
+    {{- $bits := $ip | splitList "/" | last | int -}}
+    {{- if or (contains ":" $host) (lt $bits 1) (gt $bits 30) -}}
+      {{- fail (printf "values.yaml: nodes[%s]: cannot derive a gateway for %s, set nodes[].gateway explicitly." .hostname $ip) -}}
+    {{- end -}}
+    {{- /* dotted quad -> uint32; block = 2^(32-bits) (no pow in sprig); network base + 1 */ -}}
+    {{- $o := $host | splitList "." -}}
+    {{- $addr := add (mul (index $o 0 | int) 16777216) (mul (index $o 1 | int) 65536) (mul (index $o 2 | int) 256) (index $o 3 | int) -}}
+    {{- $block := 1 -}}
+    {{- range untilStep 0 (sub 32 $bits | int) 1 -}}
+      {{- $block = mul $block 2 -}}
+    {{- end -}}
+    {{- $net := add (mul (div $addr $block) $block) 1 -}}
+    {{- $gw = printf "%d.%d.%d.%d" (mod (div $net 16777216) 256) (mod (div $net 65536) 256) (mod (div $net 256) 256) (mod $net 256) -}}
+  {{- end }}
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: {{ .hostname | quote }}
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: {{ .interface | default $.Values.defaultInterface }}
+up: true
+addresses:
+  - address: {{ $ip | quote }}
+routes:
+  - gateway: {{ $gw | quote }}
+  {{- $role := ternary "controlPlane" "worker" (.controlPlane | default false) }}
+  {{- $meta := index ($.Values.nodeMeta | default dict) $role | default dict }}
+  {{- $labels := merge (dict) (.labels | default dict) ($meta.labels | default dict) }}
+  {{- $annotations := merge (dict) (.annotations | default dict) ($meta.annotations | default dict) }}
+  {{- $taints := merge (dict) (.taints | default dict) ($meta.taints | default dict) }}
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets:            # pin kubelet's node IP to the real node subnet
+    {{- if not $.Values.advertisedSubnets }}
+      {{- fail "values.yaml: `advertisedSubnets` must be set to the cluster's node subnet(s)." }}
+    {{- end }}
+    {{- toYaml $.Values.advertisedSubnets | nindent 6 }}
+    {{- range $.Values.externalVIPs }}
+      - {{ printf "!%s/32" (. | toString) | quote }}
+    {{- end }}
+  {{- with $labels }}
+labels:
+    {{- range $k, $v := . }}
+  {{ $k }}: {{ $v | quote }}
+    {{- end }}
+  {{- end }}
+  {{- with $annotations }}
+annotations:
+    {{- range $k, $v := . }}
+  {{ $k }}: {{ $v | quote }}
+    {{- end }}
+  {{- end }}
+  {{- with $taints }}
+taints:
+    {{- range $k, $v := . }}
+  {{ $k }}: {{ $v | quote }}
+    {{- end }}
+  {{- end }}
+{{- end }}

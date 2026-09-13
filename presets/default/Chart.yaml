@@ -1,0 +1,31 @@
+apiVersion: v2
+name: default
+type: application
+version: 0.1.0
+globalOptions:
+  talosconfig: "talosconfig"
+templateOptions:
+  offline: false
+  valueFiles:
+    - values-fleet.yaml  # fleet-wide defaults, preset-owned (sync-preset.sh overwrites)
+  values: []
+  stringValues: []
+  fileValues: []
+  jsonValues: []
+  literalValues: []
+  # THE single Talos pin for every cluster built from this preset:
+  # selects talm's config schema (v1.14+ -- the preset emits
+  # 1.14 typed documents) AND tags the installer image
+  # (imageFactory -> <registry>/installer/<schematic>:<this>).
+  talosVersion: "v1.14.0"
+  withSecrets: "secrets.yaml"
+  kubernetesVersion: "v1.34.3"
+  full: false
+applyOptions:
+  preserve: false
+  timeout: "1m"
+  certFingerprints: []
+upgradeOptions:
+  preserve: false
+  stage: false
+  force: false

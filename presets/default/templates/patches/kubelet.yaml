@@ -1,0 +1,11 @@
+{{- /* The single KubeletConfig doc, deep-merged from fragments in
+       _singletons.tpl (image, extraArgs). No-op when all are empty. */ -}}
+{{- $doc := fromYaml (include "default.merged" (dict "ctx" $ "fragments" (list
+      "default.kubelet.image"
+      "default.kubelet.extraArgs"))) }}
+{{- if $doc }}
+---
+apiVersion: v1alpha1
+kind: KubeletConfig
+{{ toYaml $doc }}
+{{- end }}

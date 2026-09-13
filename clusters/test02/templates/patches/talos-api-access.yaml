@@ -1,0 +1,16 @@
+{{- /* Talos API access from Kubernetes pods (KubeTalosAPIAccessConfig).
+       Rendering the doc enables the feature. No-op when
+       talosApiAccess.allowedRoles is empty. */ -}}
+{{- with .Values.talosApiAccess.allowedRoles }}
+---
+apiVersion: v1alpha1
+kind: KubeTalosAPIAccessConfig
+allowedRoles:
+  {{- range . }}
+  - {{ . | quote }}
+  {{- end }}
+allowedKubernetesNamespaces:
+  {{- range $.Values.talosApiAccess.allowedKubernetesNamespaces }}
+  - {{ . | quote }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,22 @@
+{{- /* Ingress ports open to fleet plus cluster allowedSubnets. Worker role
+       by default. No-op when both lists are empty. */ -}}
+{{- $fleet := ((.Values.fleet | default dict).firewall | default dict).ingress | default dict }}
+{{- with (concat ($fleet.allowedSubnets | default list) (.Values.firewall.ingress.allowedSubnets | default list) | uniq) }}
+  {{- if not $.Values.firewall.ingress.ports }}
+    {{- fail "values.yaml: firewall.ingress.allowedSubnets is set but firewall.ingress.ports is empty." }}
+  {{- end }}
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: ingress
+portSelector:
+  ports:
+    {{- range $.Values.firewall.ingress.ports }}
+    - {{ . }}
+    {{- end }}
+  protocol: tcp
+ingress:
+  {{- range . }}
+  - subnet: {{ . | quote }}
+  {{- end }}
+{{- end }}

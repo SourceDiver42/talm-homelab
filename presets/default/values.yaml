@@ -1,0 +1,251 @@
+# default defaults. Per-cluster data goes in clusters/<name>/values.yaml,
+# secrets in values-secret.yaml (-> `talm init --encrypt`). Preset edits
+# reach existing clusters only via scripts/sync-preset.sh.
+
+# Patch files (templates/patches/, no .yaml) per role, talhelper-style.
+# Resolved into `-t` flags by scripts/new-node.sh at node creation; a
+# node file's modeline keeps its list until the node is regenerated.
+patches:
+  common:
+    - node-identity
+    - kubelet
+    - images
+    - registries
+    - resolvers
+    - cephrook
+    - firewall-talos-api
+    - firewall-node-to-node
+    - firewall-default-block
+    - trusted-roots
+    - security
+    - discovery
+    - talos-api-access
+    - proxy
+    - extra-config
+  controlPlane:
+    - apiserver
+    - oidc
+    - vip
+    - firewall-kube-api
+    - firewall-ingress
+  worker: []
+
+# ------------------------------------------------------------
+# Node inventory (talhelper-style). The single source of each node's
+# static hostname/address/role, node-identity renders it, the
+# firewall patches admit every address. scripts/new-node.sh appends
+# entries. A template finds "its" entry by matching the live node's
+# addresses (talm lookup) or via --set node=<hostname>.
+# ------------------------------------------------------------
+defaultInterface: eth0    # nodes[].interface default
+node: ""                  # CLI override only (--set node=...); leave empty
+nodes: []
+# nodes:
+#   - hostname: k8s-talos01-m1
+#     address: 10.0.10.11/24
+#     controlPlane: true
+#     # gateway: 10.0.10.1     # default: first host of the network
+#     # interface: eth0        # default: defaultInterface
+#     # extraPatches: []       # extra templates/patches/ for this node
+#     # extraConfig: []        # raw snippets for this node, see extraConfig
+#     # labels: {rack: a1}     # node labels (KubeNodeConfig)
+#     # annotations: {}        # node annotations
+#     # taints: {}             # e.g. {dedicated: "storage:NoSchedule"}
+
+# Free-form Talos config snippets (talhelper's `patches:`): YAML block
+# strings or inline maps, merged into every node / one role / one node
+# (nodes[].extraConfig). For one-off knobs below patch-file size.
+extraConfig:
+  common: []
+  controlPlane: []
+  worker: []
+
+# Role-wide node labels/annotations/taints (KubeNodeConfig), merged
+# under each node's own entries (node wins on conflicts). Taint value
+# format: "value:Effect", e.g. "true:NoSchedule".
+nodeMeta:
+  controlPlane:
+    labels: {}
+    annotations: {}
+    taints: {}
+  worker:
+    labels: {}
+    annotations: {}
+    taints: {}
+
+# ------------------------------------------------------------
+# Cluster identity / networking
+# ------------------------------------------------------------
+endpoint: ""              # REQUIRED. https://<vip-or-lb>:6443
+
+# Layer-2 VIP (controlPlane). floatingIP should be the endpoint host;
+# vipLink is REQUIRED with it (no discovery). More VIPs: vips[{ip,link}].
+floatingIP: ""
+vipLink: ""
+vips: []
+
+clusterName: ""           # default: Chart.Name. Immutable after bootstrap.
+
+# VIPs managed OUTSIDE Talos (kube-vip, MetalL2, ...). Talos only
+# auto-excludes its own Layer2VIPConfig addresses from kubelet nodeIP
+# and etcd; list foreign VIPs here to exclude them the same way
+# (rendered as !ip/32 filter entries).
+externalVIPs: []
+
+podSubnets:
+  - 10.244.0.0/16
+serviceSubnets:
+  - 10.96.0.0/16
+
+advertisedSubnets: []     # REQUIRED. Node subnet(s): kubelet nodeIP + etcd.
+nameservers: []           # REQUIRED (resolvers patch renders them statically).
+
+# The Talos pin lives in Chart.yaml templateOptions.talosVersion (one
+# knob: config schema + installer image tag). k8s pin stays here.
+# Node-wide egress proxy (patches/proxy.yaml -> EnvironmentConfig:
+# PID 1 and all Talos services incl. containerd pulls; workload pods
+# need their own proxy env). no_proxy is GENERATED: localhost,
+# pod/service/node subnets, every nodes[] address, endpoint host,
+# floatingIP/vips/externalVIPs, registry.harbor, imageFactory.registry
+# and discovery endpoints. noProxy below only ADDS to that (e.g. a
+# whole internal domain). Empty httpProxy+httpsProxy disables.
+proxy:
+  httpProxy: ""
+  httpsProxy: ""
+  noProxy:
+    - .mylan             # anything else internal (gitlab, sso, ...)
+
+# Talos API access from pods (patches/talos-api-access.yaml). Needed
+# e.g. for talos-backup (os:etcd:backup). Empty allowedRoles disables.
+talosApiAccess:
+  allowedRoles:
+    - os:etcd:backup
+  allowedKubernetesNamespaces:
+    - default
+
+# Kubelet extras (patches/images.yaml -> the single KubeletConfig doc).
+# rotate-server-certificates makes the kubelet request a SERVING cert
+# via CSR; something must approve those (e.g. kubelet-serving-cert-
+# approver) or metrics-server etc. fail TLS. Set to "false" to disable.
+kubelet:
+  extraArgs:
+    rotate-server-certificates: "true"
+
+kubernetesVersion: "v1.34.3"
+
+# ------------------------------------------------------------
+# Images / registries. All upstream images are mirrored FLAT into one
+# Harbor project: <harbor>/<project>/<image> (harbor.mylan/mirror/
+# kube-scheduler). Blank harbor = upstream registries + Talos defaults.
+# ------------------------------------------------------------
+registry:
+  harbor: "harbor.mylan"
+  project: "mirror"
+  # true  -> RegistryMirrorConfig for docker.io/registry.k8s.io/ghcr.io/
+  #          quay.io/gcr.io: EVERY image those hosts serve (workloads
+  #          included) is pulled via Harbor.
+  # false -> only the explicitly pinned system images (kubelet,
+  #          apiserver/cm/scheduler, etcd-if-pinned) come from Harbor;
+  #          unpinned Talos defaults (kube-proxy, coredns, pause,
+  #          flannel) and all workload images go straight upstream.
+  mirrorUpstreams: false
+
+etcdVersion: ""           # only if the mirrored etcd tag must differ from Talos' bundled one
+corednsVersion: ""        # set to pin coredns via the mirror (tag e.g. v1.12.1); blank = Talos default upstream
+
+# Extra/overriding mirrors + TLS, rendered by the vendored talm library.
+# A host listed here is skipped by the Harbor loop (your entry wins).
+registryMirrors: {}
+registryTLS: {}           # per endpoint host: { ca: <PEM>, insecureSkipVerify: true }
+
+# Self-hosted Talos image factory. schematicId set -> install.image =
+# <registry>/metal-installer/<schematicId>:<Chart.yaml talosVersion>
+# (wins over `image`). ONE schematic per cluster, per-node addresses
+# never go into the image (ip= boot arg + node-identity LinkConfig).
+# scripts/schematic.sh POSTs `schematic` below to the factory and
+# records the returned ID here; scripts/new-node.sh calls it first.
+imageFactory:
+  registry: "talos-image-builder.mylan"
+  schematicId: ""
+  caFile: ""              # factory's CA, path in the cluster dir (curl --cacert);
+                          # ALSO add it to trustedRoots.* so containerd can pull
+  schematic:
+    systemExtensions: []  # e.g. [siderolabs/qemu-guest-agent]
+    extraKernelArgs: []
+image: ""                 # plain installer override; blank = Talos default
+
+# Explicit sandboxd posture (patches/security.yaml, see Talos 1.14
+# release notes; templated configs must state it explicitly).
+security:
+  workloadIsolation: true
+
+# Cluster discovery (patches/discovery.yaml). Empty -> patch renders
+# nothing and Talos' default discovery.talos.dev applies. Self-hosted:
+# endpoints: ["https://discovery.mylan:443"].
+discovery:
+  endpoints: []
+
+# Omni-only settings, consumed by scripts/render-omni.sh (ignored by
+# the talm path). etcdBackupInterval -> Cluster doc
+# features.backupConfiguration (backup STORAGE is instance-wide in
+# Omni: local dir or an EtcdBackupS3Configs resource, see
+# omni/etcd-backup-s3.yaml.example rendered next to the template).
+omni:
+  etcdBackupInterval: "1h"   # "" disables
+
+# ------------------------------------------------------------
+# kube-apiserver auth (controlPlane). Real values -> values-secret.
+# ------------------------------------------------------------
+# CA of the OIDC issuer (inlined into KubeAuthenticationConfig by
+# patches/oidc.yaml). Any mix of the three sources; file paths are
+# relative to the cluster project (clusters/<name>/).
+customCA:
+  cert: ""          # inline PEM (put real values in values-secret)
+  certFiles: []     # e.g. ["certs/sso-ca.pem"]
+  certDir: ""       # e.g. "certs/oidc", every *.pem / *.crt, sorted
+
+# Extra CA roots for the HOST trust store (patches/trusted-roots.yaml):
+# Talos services + containerd registry pulls trust these; static pods
+# do not. Same three sources as customCA.
+trustedRoots:
+  cert: ""
+  certFiles: []
+  certDir: ""
+
+# kube-apiserver certificate SANs (patches/apiserver.yaml ->
+# KubeAPIServerConfig.certExtraSANs, on top of Talos' managed ones).
+certSANs:
+  autoNodeHostnames: true   # every control-plane nodes[].hostname
+  extra: []                 # e.g. ["kube.mylan", "10.0.99.5"]
+
+oidc:
+  issuerUrl: ""
+  clientId: "kubernetes"
+  usernameClaim: "preferred_username"
+  groupsClaim: "groups"
+
+
+# ------------------------------------------------------------
+# Ingress firewall (Talos NetworkRuleConfig). Each rule scopes only its
+# own ports; everything else stays open unless firewall-default-block
+# (opt-in, read its warning) is enabled.
+# ------------------------------------------------------------
+firewall:
+  # Add every nodes[].address as /32 to the talos-api/kube-api/
+  # node-to-node rules, "add a node, re-apply the others" admits it.
+  includeNodes: true
+  talosApi:
+    allowedSubnets: []    # non-node sources for apid :50000 (admin subnet)
+  kubeApi:
+    allowedSubnets: []    # non-node sources for :6443 (where kubectl runs)
+  # Intra-cluster ports, nodes-only. Moot under default-accept; must be
+  # complete (CNI, storage, ...) before enabling firewall-default-block.
+  # Defaults: etcd 2379-2380, cilium-health 4240, kubelet 10250,
+  # apid/trustd 50000-50001; VXLAN 8472, WireGuard 51820-51821.
+  nodeToNode:
+    tcpPorts: [2379, 2380, 4240, 10250, 50000, 50001]
+    udpPorts: [8472, 51820, 51821]
+    extraSubnets: []      # non-node sources that also need these ports
+  ingress:
+    ports: [80, 443]
+    allowedSubnets: []    # ["0.0.0.0/0"] for a public-facing ingress

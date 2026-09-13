@@ -1,0 +1,49 @@
+{{- /* Intra-cluster ports (fleet plus cluster nodeToNode) open to the nodes
+       and extraSubnets. Required before firewall-default-block. */ -}}
+{{- $fleet := ((.Values.fleet | default dict).firewall | default dict).nodeToNode | default dict }}
+{{- $subnets := list -}}
+{{- range $fleet.extraSubnets -}}
+  {{- $subnets = append $subnets (. | toString) -}}
+{{- end -}}
+{{- range (include "default.nodeSubnets" . | splitList "\n" | compact) -}}
+  {{- $subnets = append $subnets . -}}
+{{- end -}}
+{{- range .Values.firewall.nodeToNode.extraSubnets -}}
+  {{- $subnets = append $subnets (. | toString) -}}
+{{- end }}
+{{- $tcp := concat ($fleet.tcpPorts | default list) ($.Values.firewall.nodeToNode.tcpPorts | default list) | uniq }}
+{{- $udp := concat ($fleet.udpPorts | default list) ($.Values.firewall.nodeToNode.udpPorts | default list) | uniq }}
+{{- with ($subnets | uniq) }}
+  {{- if $tcp }}
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: node-to-node-tcp
+portSelector:
+  ports:
+    {{- range $tcp }}
+    - {{ . }}
+    {{- end }}
+  protocol: tcp
+ingress:
+  {{- range . }}
+  - subnet: {{ . | quote }}
+  {{- end }}
+  {{- end }}
+  {{- if $udp }}
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: node-to-node-udp
+portSelector:
+  ports:
+    {{- range $udp }}
+    - {{ . }}
+    {{- end }}
+  protocol: udp
+ingress:
+  {{- range . }}
+  - subnet: {{ . | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}
